@@ -1,0 +1,21 @@
+const shapes = {
+  sword: '<path d="M14 30 33 11l4-1-1 5-18 19M11 27l10 10M13 35l-5 5M8 36l4 4"/>',
+  shield: '<path d="M24 7 39 13v12c0 9-9 14-15 17C18 39 9 34 9 25V13Z"/><path d="m17 24 5 5 10-12"/>',
+  axe: '<path d="m12 41 21-30M25 10c6-4 14-1 17 7l-6 10-10-7M26 20l-5-5"/>',
+  spear: '<path d="m8 40 27-27M29 12l12-5-4 13-2-7Z"/>',
+  mace: '<path d="m12 40 16-21M24 9l8-3 10 8-2 10-9 3-10-8Z"/><path d="m29 11 8 8M23 15l13 10"/>',
+  wind: '<path d="M7 17h24c9 0 9-12 2-12-5 0-5 4-5 4M5 25h33c9 0 9 12 2 12-5 0-5-4-5-4M12 33h12c9 0 9 11 2 11"/>',
+  bow: '<path d="M14 6c25 12 25 25 0 37l10-19ZM5 24h37m-6-5 6 5-6 5"/>',
+  crossbow: '<path d="m10 39 25-26M12 12c12-4 22 5 24 16L12 12ZM9 31l9 8M28 9l12 12M31 13l9-8"/>',
+  trident: '<path d="m10 41 24-27M20 6l-4 9 11 11 10-2 5-10M16 15l7-1M37 24l-1-7M34 14l3-9"/>',
+  gamepad: '<path d="M14 16h20c5 0 7 3 9 12l1 7c1 6-5 7-8 3l-5-5H17l-5 5c-3 4-9 3-8-3l1-7c2-9 4-12 9-12Z"/><path d="M14 22v10m-5-5h10M33 24h.1M38 29h.1"/>',
+  sound: '<path d="m20 11-9 8H5v12h6l9 8ZM28 16c7 5 7 13 0 18M34 9c13 10 13 23 0 32"/>',
+  mute: '<path d="m20 11-9 8H5v12h6l9 8ZM29 18l13 14m0-14L29 32"/>',
+  arrow: '<path d="M8 24h32M28 12l12 12-12 12"/>',
+  check: '<path d="m10 24 9 9 20-21"/>',
+  fullscreen: '<path d="M7 18V7h11M30 7h11v11M41 30v11H30M18 41H7V30"/>',
+  moon: '<path d="M37 29A17 17 0 0 1 19 8a17 17 0 1 0 18 21Z"/>',
+  sun: '<circle cx="24" cy="24" r="8"/><path d="M24 4v5m0 30v5M4 24h5m30 0h5M10 10l4 4m20 20 4 4M10 38l4-4m20-20 4-4"/>',
+  pause: '<path d="M17 10v28M31 10v28"/>',
+};
+export function icon(id, cls = '') { return `<svg class="icon ${cls}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[id] || shapes.sword}</svg>`; }
