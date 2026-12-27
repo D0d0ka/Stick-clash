@@ -46,9 +46,9 @@ Available for each player until a controller owns that player. Mouse input also 
 | Spear | Horizontal burst through the opponent; one damage application per dash. |
 | Mace | Press in the air to plunge. Fall distance increases damage. A successful damaging hit bounces the attacker; a miss or block does not. Press again after the bounce to chain attacks. |
 | Wind Charge | Launch upward; 4.5-second cooldown. |
-| Bow | Hold to charge, release to fire. Charge increases arrow damage and range up to a cap. |
-| Crossbow | Press once to load. After loading, it stays ready until the next press fires. Then load again. |
-| Trident | Hold to charge, release to throw. It stays in the arena and falls to a reachable surface. Only the owner can reclaim it by touching it. |
+| Bow | Hold to charge, release to fire. Charge increases arrow damage and range up to a cap. Using another tool cancels the charge without firing. |
+| Crossbow | Press once to load. Using another tool cancels loading and resets progress. After loading, it stays ready until the next press fires. Then load again. |
+| Trident | Hold to charge, release to throw. Using another tool cancels the charge without throwing. It stays in the arena and falls to a reachable surface. Only the owner can reclaim it by touching it. |
 
 ## Tuning and source
 
@@ -78,7 +78,9 @@ The fighting view now uses the full available page width with a compact HUD and 
 
 ## One tool at a time
 
-Holding Shield, charging Bow or Trident, loading Crossbow, or performing an attack occupies the fighter's hands. Other tools cannot activate until that action ends. Release Shield before pressing another tool. Blocked presses are not queued: press the new tool again after the current action. A loaded crossbow and a weapon's cooldown do not occupy the hands; completed Wind Charge can still be followed by Mace. Simultaneous new presses use slot order Y, X, A, B.
+Holding Shield or performing an attack occupies the fighter's hands. Other tools cannot activate until that action ends. Crossbow loading and Bow or Trident charging can be interrupted: activating another available tool cancels loading or charging, resets its progress, and starts the new action immediately. Cancelled Bow and Trident charges do not fire, even if released at the same time as switching tools. Release Shield before pressing another tool. Blocked presses are not queued: press the new tool again after the current action. A loaded crossbow and a weapon's cooldown do not occupy the hands; completed Wind Charge can still be followed by Mace. Simultaneous new presses use slot order Y, X, A, B.
+
+The **Spear during other actions** setting is available below the lobby loadouts and in the controller-accessible pause menu. It defaults to off and is saved in this browser. When enabled, both players can dash with Spear while continuing another attack, guard, load, charge, or mace plunge; Spear still respects its cooldown and deals damage only once per dash. Changing it while paused applies to the current match and future rounds.
 
 ## Weapon indicators and theme
 

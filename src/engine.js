@@ -10,8 +10,10 @@ export function createFighter(config, i) {
     dash: 0, dashHit: false, mace: false, apex: B.world.floor, attack: null, flash: 0, animTime: 0,
   };
 }
-export function createMatch(configs) {
-  return { fighters: configs.map(createFighter), projectiles: [], effects: [], events: [], time: 0, winner: null, finished: false, serial: 0 };
+export function createMatch(configs, settings = {}) {
+  const fighters = configs.map(createFighter);
+  for (const p of fighters) p.spearDuringActions = settings.spearDuringActions === true;
+  return { fighters, projectiles: [], effects: [], events: [], time: 0, winner: null, finished: false, serial: 0 };
 }
 export function effect(match, x, y, kind, color, label = '') {
   match.effects.push({ x, y, kind, color, label, life: kind === 'text' ? 0.9 : 0.4, maxLife: kind === 'text' ? 0.9 : 0.4, seed: ++match.serial });
@@ -63,34 +65,46 @@ function shoot(match, p, id, charge = 1) {
   if (id === 'bow') p.cooldowns.bow = b.cooldown;
   match.events.push('shoot');
 }
-// Keep the current action until it finishes (or a held guard is released).
+// Keep the current action until it finishes, except interruptible loading/charging.
 // Resolve this for BOTH players before attacks, so guard arbitration is symmetric.
 function exclusiveInput(p, input) {
+  const requestedTool = () => p.loadout.find((id, slot) => {
+    if (p.spearDuringActions && id === 'spear') return false;
+    if (id === p.charging || (id === 'crossbow' && p.crossbow === 'loading')) return false;
+    const wants = ['shield','sword','axe'].includes(id) ? input.held[slot] : input.pressed[slot];
+    return wants && (p.cooldowns[id] || 0) <= 0 &&
+      !(id === 'shield' && p.shieldRecovery > 0) &&
+      !(id === 'mace' && p.grounded) && !(id === 'trident' && p.tridentOut);
+  });
+  let replacement;
+  if ((p.charging || p.crossbow === 'loading') && (replacement = requestedTool())) {
+    p.charging = null; p.charge = 0;
+    if (p.crossbow === 'loading') { p.crossbow = 'empty'; p.loadProgress = 0; }
+  }
   let owner = p.charging || (p.crossbow === 'loading' ? 'crossbow' : null) ||
-    (p.dash > 0 ? 'spear' : null) || (p.mace ? 'mace' : null) || p.attack?.id;
+    (p.dash > 0 && !p.spearDuringActions ? 'spear' : null) || (p.mace ? 'mace' : null) ||
+    (p.spearDuringActions && p.attack?.id === 'spear' ? null : p.attack?.id);
   const shieldSlot = p.loadout.indexOf('shield');
   if (!owner && p.guarding && input.held[shieldSlot] && p.shieldRecovery <= 0) owner = 'shield';
   if (!owner) {
-    owner = p.loadout.find((id, slot) => {
-      const wants = ['shield','sword','axe'].includes(id) ? input.held[slot] : input.pressed[slot];
-      return wants && (p.cooldowns[id] || 0) <= 0 &&
-        !(id === 'shield' && p.shieldRecovery > 0) &&
-        !(id === 'mace' && p.grounded) && !(id === 'trident' && p.tridentOut);
-    });
+    owner = replacement || requestedTool();
   }
   p.activeTool = owner || null;
   return {...input, ...Object.fromEntries(['held','pressed','released'].map(key =>
-    [key, input[key].map((value, slot) => value && p.loadout[slot] === owner && (key !== 'pressed' || !p.attack))]))};
+    [key, input[key].map((value, slot) => value && (p.spearDuringActions && p.loadout[slot] === 'spear' ||
+      p.loadout[slot] === owner && (key !== 'pressed' || !p.attack || p.spearDuringActions && p.attack.id === 'spear')))]))};
 }
 function updateTools(match, p, input, dt) {
   p.guarding = false;
   for (let slot = 0; slot < 4; slot++) {
     const id = p.loadout[slot], ready = (p.cooldowns[id] || 0) <= 0;
-    if (id === 'shield') p.guarding = input.held[slot] && p.shieldRecovery <= 0 && !p.dash && !p.mace;
-    if ((id === 'sword' || id === 'axe') && input.held[slot] && ready && !p.dash && !p.mace) melee(match, p, id);
-    if (id === 'spear' && input.pressed[slot] && ready && !p.mace) {
+    if (id === 'shield') p.guarding = input.held[slot] && p.shieldRecovery <= 0 && (!p.dash || p.spearDuringActions) && !p.mace;
+    if ((id === 'sword' || id === 'axe') && input.held[slot] && ready && (!p.dash || p.spearDuringActions) && !p.mace) melee(match, p, id);
+    if (id === 'spear' && input.pressed[slot] && ready && (!p.mace || p.spearDuringActions)) {
       p.dash = B.spear.duration; p.dashHit = false; p.cooldowns.spear = B.spear.cooldown;
-      p.attack = { id, time: B.spear.duration, total: B.spear.duration }; p.guarding = false; match.events.push('dash');
+      if (!p.spearDuringActions || !p.attack) p.attack = { id, time: B.spear.duration, total: B.spear.duration };
+      if (!p.spearDuringActions) p.guarding = false;
+      match.events.push('dash');
     }
     if (id === 'wind' && input.pressed[slot] && ready) {
       p.vy = -B.wind.launch; p.grounded = false; p.mace = false; p.cooldowns.wind = B.wind.cooldown;
@@ -99,7 +113,8 @@ function updateTools(match, p, input, dt) {
     }
     if (id === 'mace' && input.pressed[slot] && ready && !p.grounded) {
       p.mace = true; p.vy = Math.max(B.mace.downSpeed, p.vy); p.cooldowns.mace = B.mace.cooldown;
-      p.attack = { id, time: 0.3, total: 0.3 }; p.guarding = false; p.dash = 0;
+      p.attack = { id, time: 0.3, total: 0.3 }; p.guarding = false;
+      if (!p.spearDuringActions) p.dash = 0;
     }
     if (id === 'crossbow' && input.pressed[slot]) {
       if (p.crossbow === 'empty') { p.crossbow = 'loading'; p.loadProgress = 0; match.events.push('load'); }
@@ -148,7 +163,7 @@ export function step(match, inputs, dt) {
   // Resolve held guards before either player's attacks so player order gives no advantage.
   for (const p of match.fighters) {
     const slot = p.loadout.indexOf('shield');
-    p.guarding = slot >= 0 && toolInputs[p.id].held[slot] && p.shieldRecovery <= 0 && !p.dash && !p.mace;
+    p.guarding = slot >= 0 && toolInputs[p.id].held[slot] && p.shieldRecovery <= 0 && (!p.dash || p.spearDuringActions) && !p.mace;
   }
   for (const p of match.fighters) {
     if (match.finished) break;
@@ -173,7 +188,7 @@ export function step(match, inputs, dt) {
     p.vy = Math.min(B.fighter.maxFall, p.vy + B.world.gravity * dt);
     p.y += p.vy * dt; p.apex = Math.min(p.apex, p.y);
     const other = match.fighters[1 - p.id];
-    if ((p.dash > 0 || Math.abs(p.vx) > B.fighter.speed + 1) && !p.dashHit && p.attack?.id === 'spear' &&
+    if ((p.dash > 0 || Math.abs(p.vx) > B.fighter.speed + 1) && !p.dashHit && (p.attack?.id === 'spear' || p.spearDuringActions) &&
       segmentBox(oldX, oldY - 34, p.x, p.y - 34, other.x - 30, other.y - 72, other.x + 30, other.y + 4)) {
       hit(match, other, B.spear.damage, oldX, 'spear'); p.dashHit = true;
     }
@@ -260,8 +275,10 @@ export function toolStatus(p, id) {
     result=cd>0?state('cooldown','COOLDOWN',`${cd.toFixed(1)}s remaining`,1-cd/B[id].cooldown)
       :state('ready','READY',['bow','trident'].includes(id)?'Hold to charge':id==='mace'?'Press in the air':'Press to use',1,true);
   }
-  const inUse=p.charging || (p.crossbow==='loading'?'crossbow':null) || (p.guarding?'shield':null) || (p.mace?'mace':null) || (p.dash>0?'spear':null) || p.attack?.id;
-  if(inUse && inUse!==id){result.blocked=true;result.ready=false;result.detail='Finish current tool first';}
+  if(id==='spear' && p.dash>0)return state('active','IN USE','Dashing',1);
+  const inUse=p.charging || (p.crossbow==='loading'?'crossbow':null) || (p.guarding?'shield':null) || (p.mace?'mace':null) || (p.dash>0&&!p.spearDuringActions?'spear':null) || (p.spearDuringActions&&p.attack?.id==='spear'?null:p.attack?.id);
+  const interruptible=p.charging || p.crossbow==='loading';
+  if(inUse && inUse!==id && !interruptible && !(id==='spear'&&p.spearDuringActions)){result.blocked=true;result.ready=false;result.detail='Finish current tool first';}
   else if(inUse===id && !['loading','charging','charged','active'].includes(result.phase)){result.phase='active';result.text='IN USE';}
   return result;
 }
