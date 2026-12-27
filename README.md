@@ -20,6 +20,7 @@ Connect two USB gamepads and press a button on each to make them visible to the 
 - **Weapons:** Y / Triangle, X / Square, A / Cross, B / Circle use slots 1–4.
 - **Loadout menus:** up/down selects the color row, four weapon rows, or Ready. Left/right changes the focused color or weapon, automatically skipping unavailable choices. Face buttons select their corresponding weapon row. Start / Options toggles ready. A / Cross confirms on the Ready row. Both players can edit simultaneously. View / Share opens the instructions.
 - **Pause / result menus:** either player can select with up/down and confirm with A / Cross or Start / Options. B / Circle returns from pause or closes help. Help and sound controls are also available in the pause menu.
+- **Victory input protection:** result options unlock after at least 1.5 seconds and 0.35 seconds with both players' buttons released and sticks centered. Inputs during this wait are discarded; use a fresh press to choose the next round. Mouse options follow the same lock.
 - **Disconnects:** the match freezes. Reconnect and explicitly resume, or use the pause menu's keyboard fallback. The other pad keeps its player assignment. Browser focus loss also pauses play.
 
 The game needs a browser and operating system that expose both controllers through the standard Gamepad API. No drivers or controller packages are bundled.

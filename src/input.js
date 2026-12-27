@@ -88,6 +88,7 @@ export class InputManager {
       Object.assign(input, { move, jump: up && !prev.up || !device && keyPresses.has(keys.up), held, pressed: held.map((h, j) => h && !prev.held[j] || !device && keyPresses.has(keys.slots[j])), released: held.map((h, j) => !h && prev.held[j] || !device && keyReleases.has(keys.slots[j])),
         start: start && !prev.start, back: back && !prev.back, menuX: 0, menuY: 0 });
       const dir = up || !device && keyPresses.has(keys.up) ? 'up' : dn || !device && keyPresses.has(keys.down) ? 'down' : move < -0.4 ? 'left' : move > 0.4 ? 'right' : !device && keyPresses.has(keys.left) ? 'left' : !device && keyPresses.has(keys.right) ? 'right' : '';
+      input.menuHeld = held.some(Boolean) || start || back || !!dir;
       if (dir && (this.menuDirs[i] !== dir || now >= this.menuTimes[i])) {
         input.menuX = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
         input.menuY = dir === 'up' ? -1 : dir === 'down' ? 1 : 0;

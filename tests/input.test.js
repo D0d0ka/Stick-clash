@@ -40,6 +40,17 @@ test('both controllers can move their own menu focus simultaneously and ready wi
   const [a,b]=im.poll(.1);assert.equal(a.menuY,1);assert.equal(b.menuX,1);assert.equal(a.start,true);assert.equal(b.start,false);
   assert.equal(im.poll(.2)[0].menuY,0);assert.equal(im.poll(.5)[0].menuY,1);
 });
+test('menuHeld tracks held Start, Back, face buttons and directions between input edges',()=>{
+  for(const buttonIndex of [9,8,0,13]){
+    pads=[pad(0,'Xbox')];const im=new InputManager();im.poll(0);
+    pads[0].buttons[buttonIndex].pressed=true;im.poll(.1);
+    const held=im.poll(.2)[0];assert.equal(held.menuHeld,true);assert.equal(held.start,false);assert.equal(held.back,false);
+    assert.equal(held.menuY,0);assert.ok(held.pressed.every(v=>!v));
+    pads[0].buttons[buttonIndex].pressed=false;assert.equal(im.poll(.3)[0].menuHeld,false);
+  }
+  pads=[];const im=new InputManager();im.poll(0);key('keydown','Enter');im.poll(.1);
+  assert.equal(im.poll(.2)[0].menuHeld,true);key('keyup','Enter');assert.equal(im.poll(.3)[0].menuHeld,false);
+});
 test('native PS3 face buttons and stick clicks are distinct',()=>{
   const p=pad(0,'Sony PLAYSTATION 3 0268');p.mapping='';pads=[p];const im=new InputManager();im.poll(0);
   for(const [slot,index] of [12,15,14,13].entries()) {p.buttons[index].pressed=true;assert.equal(im.poll(slot+1)[0].pressed[slot],true);p.buttons[index].pressed=false;im.poll(slot+1.1);}

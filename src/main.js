@@ -5,6 +5,7 @@ import { CALIBRATION_STEPS } from './controller.js';
 import { readKits, saveKit, applyKit, KIT_SLOTS, renameKit, deleteKit } from './kits.js';
 import { navigateKitMenu } from './kit-menu.js';
 import { navigateLoadout } from './lobby.js';
+import { createResultGate, updateResultGate } from './result-menu.js';
 import { icon } from './icons.js';
 import { render, portrait } from './renderer.js';
 
@@ -16,6 +17,7 @@ const players = [
 const input = new InputManager({ requireSetup: true });
 let screen = 'lobby', activePlayer = 0, activeSlot = 0, match = null, canvas = null;
 let countdown = 3.4, menuIndex = 0, helpOpen = false, pausedFrom = 'playing', disconnectedPlayer = null;
+let resultGate = null;
 let accumulator = 0, lastTime = performance.now(), lastHud = 0, toastTimer, gameNumber = 0;
 let soundOn = true, audioContext;
 const kitDialogs=[null,null];
@@ -191,7 +193,7 @@ function renderOverlay() {
     const missing=input.missing();
     const title=result?`PLAYER ${match.winner?'TWO':'ONE'} WINS.`:missing?'CONNECTION LOST.':'TAKE A BREATHER.';
     const intro=result?'A small fighter. A very big victory. Ready to settle the score?':missing?`Player ${(disconnectedPlayer??input.devices.findIndex(d=>d&&!d.connected))+1}’s controller disconnected. The fight is frozen. Reconnect it to continue, or switch that player to the keyboard.`:'The rooftop can wait. Both fighters are exactly where you left them.';
-    overlay.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="menu-title" ${result?`style="--player:${winner.color}"`:''}><div class="eyebrow"><span class="line"></span>${result?'BRAGGING RIGHTS: EARNED':missing?'CONTROLLER DISCONNECTED':'MATCH PAUSED'}</div><h2 id="menu-title">${title}</h2><p class="modal-intro">${intro}</p>${result?`<div class="result-banner"><canvas id="winner-portrait" aria-label="Winning fighter"></canvas><span class="winner-badge">THE ROOFTOP IS YOURS.</span></div><div class="result-stats"><span>TIME <b>${Math.floor(match.time/60)}:${String(Math.floor(match.time%60)).padStart(2,'0')}</b></span><span>HEALTH LEFT <b>${winner.hp} / 100</b></span><span>ROUND <b>${String(gameNumber).padStart(2,'0')}</b></span></div>`:''}<div class="menu-options">${menuOptions().map((o,i)=>`<button class="menu-option ${i===menuIndex?'selected':''}" data-action="${o.action}" ${o.disabled?'disabled':''}>${o.label}${icon('arrow')}</button>`).join('')}</div><p class="modal-footer" style="margin-bottom:0;margin-top:18px">↑ ↓ to choose · A / Cross / Enter / Right Shift to confirm${!result?' · B / Circle / Esc to return':''}</p></section>`;
+    overlay.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="menu-title" ${result?`style="--player:${winner.color}"`:''}><div class="eyebrow"><span class="line"></span>${result?'BRAGGING RIGHTS: EARNED':missing?'CONTROLLER DISCONNECTED':'MATCH PAUSED'}</div><h2 id="menu-title">${title}</h2><p class="modal-intro">${intro}</p>${result?`<div class="result-banner"><canvas id="winner-portrait" aria-label="Winning fighter"></canvas><span class="winner-badge">THE ROOFTOP IS YOURS.</span></div><div class="result-stats"><span>TIME <b>${Math.floor(match.time/60)}:${String(Math.floor(match.time%60)).padStart(2,'0')}</b></span><span>HEALTH LEFT <b>${winner.hp} / 100</b></span><span>ROUND <b>${String(gameNumber).padStart(2,'0')}</b></span></div>`:''}<div class="menu-options">${menuOptions().map((o,i)=>`<button class="menu-option ${i===menuIndex?'selected':''}" data-action="${o.action}" ${o.disabled||result&&!resultGate.ready?'disabled':''}>${o.label}${icon('arrow')}</button>`).join('')}</div><p class="modal-footer" style="margin-bottom:0;margin-top:18px">${result&&!resultGate.ready?'Take a moment. Release both players’ buttons and center the sticks to continue.':`↑ ↓ to choose · A / Cross / Enter / Right Shift to confirm${!result?' · B / Circle / Esc to return':''}`}</p></section>`;
   }
   app.append(overlay);
   if(screen==='result')portrait(overlay.querySelector('#winner-portrait'),match.fighters[match.winner].color,1,match.fighters[match.winner].loadout[0]);
@@ -249,6 +251,7 @@ function kitAction(name,i){
 
 }
 function action(name, data={}) {
+  if(screen==='result' && !resultGate?.ready && ['rematch','loadouts'].includes(name))return;
   if(name==='kits'||name.startsWith('kit-')){kitAction(name,Number(data.player));return;}
 
   if(name.startsWith('configure-')){input.beginCalibration(Number(name.slice(-1)));return;}
@@ -294,6 +297,10 @@ function lobbyInput(frame,i) {
   if(result==='changed'){tone('ui');renderLobby();}
 }
 function menuInput(frames) {
+  if(screen==='result' && !resultGate.ready){
+    if(updateResultGate(resultGate,frames,performance.now()/1000,input.escapeWas||input.escapePressed))renderOverlay();
+    return;
+  }
   if(helpOpen){if(input.escapePressed||frames.some(f=>f.start||f.back||f.pressed[2]||f.pressed[3])){helpOpen=false;renderOverlay();}return;}
   if(input.escapePressed || frames.some(f=>f.pressed[3]||f.back)) {if(screen==='paused')resumeGame();return;}
   const direction=frames.find(f=>f.menuY)?.menuY || 0;
@@ -348,7 +355,7 @@ function frame(now) {
       step(match,tickInputs,1/120);for(const event of match.events)tone(event);
       accumulator-=1/120;firstStep=false;
       pendingInputs=pendingInputs.map(f=>({...f,jump:false,pressed:[false,false,false,false],released:[false,false,false,false]}));
-      if(match.finished){screen='result';menuIndex=0;updateHUD();renderOverlay();tone('win');}
+      if(match.finished){screen='result';resultGate=createResultGate(now/1000);menuIndex=0;pendingInputs=[emptyInput(),emptyInput()];updateHUD();renderOverlay();tone('win');}
     }
   }
   if(canvas&&match)render(canvas,match,match.time);
